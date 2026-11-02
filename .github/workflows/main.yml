@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -23,9 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
 
-      # Optional: use your original signing key so the APK can update an existing install.
-      # Add a repo secret KEYSTORE_B64 (base64 of folio-release.jks); skipped if not set.
-      - name: Restore keystore
+      - name: Restore keystore (optional)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
@@ -35,4 +33,11 @@ jobs:
           fi
 
       - name: Build APK
-        run: bash
+        run: bash tools/build.sh dist/CyberHayatBasirah.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberHayatBasirah-apk
+          path: dist/CyberHayatBasirah.apk
+          if-no-files-found: error
