@@ -1,0 +1,24 @@
+const { chromium } = require('playwright');
+const SP = '/tmp/claude-0/-home-claude/32480fbf-1b83-5742-a8b9-21f5255c1a57/scratchpad/t';
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+  await page.goto('http://localhost:8765/index.html');
+  await page.waitForFunction(() => window.__ready);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#hm-open')]);
+  await fc.setFiles(SP + '/sample.pdf');
+  await page.waitForSelector('.page .canvasWrapper canvas'); await page.waitForTimeout(600);
+  await page.click('#rd-edit');
+  await page.click('.tool[data-tool=shape]');
+  await page.click('.tool[data-tool=shape]');
+  console.log('menu items:', await page.locator('.menu button').allInnerTexts());
+  await page.click('.menu button:has-text("Arrow")');
+  await page.waitForTimeout(100);
+  console.log('tool classes:', await page.evaluate(() => document.getElementById('viewerContainer').className + ' | capture layers: ' + document.querySelectorAll('.annot-layer.capture').length));
+  const b = await page.locator('.page[data-page-number="1"]').boundingBox();
+  await page.mouse.move(b.x + 80, b.y + 300); await page.mouse.down(); await page.mouse.move(b.x + 220, b.y + 260, { steps: 6 }); await page.mouse.up();
+  console.log('layer html:', (await page.evaluate(() => document.querySelector('.annot-layer').innerHTML)).slice(0, 400));
+  await browser.close();
+})();

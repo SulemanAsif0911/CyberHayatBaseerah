@@ -1,0 +1,38 @@
+const { chromium } = require('playwright');
+const SP = '/tmp/claude-0/-home-claude/32480fbf-1b83-5742-a8b9-21f5255c1a57/scratchpad/t';
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, hasTouch: true, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const logs = [];
+  page.on('console', (m) => { if (['error'].includes(m.type())) logs.push(m.text()); });
+  page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message));
+  await page.goto('http://localhost:8765/index.html');
+  await page.waitForFunction(() => window.__ready);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#hm-open')]);
+  await fc.setFiles(SP + '/doc.pdf');
+  await page.waitForSelector('.page .canvasWrapper canvas');
+  await page.waitForTimeout(800);
+  await page.click('#rd-edit');
+  await page.click('.tool[data-tool=edittext]');
+  await page.waitForSelector('rect.tb', { timeout: 5000 });
+  console.log('blocks', await page.locator('rect.tb').count());
+  await page.screenshot({ path: SP + '/te1.png' });
+  // tap the paragraph (2nd block)
+  const rects = await page.locator('rect.tb').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; }));
+  console.log(rects);
+  const tall = rects.sort((a, b) => b[2] - a[2])[0];
+  await page.mouse.click(tall[0], tall[1]);
+  await page.waitForSelector('#te-text');
+  console.log('text:', await page.inputValue('#te-text'));
+  await page.fill('#te-text', 'This is the brand new replacement paragraph that is deliberately a bit longer than before.');
+  await page.screenshot({ path: SP + '/te2.png' });
+  await page.click('.sheet button:has-text("Done")');
+  await page.waitForTimeout(300);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#ed-save')]);
+  await dl.saveAs(SP + '/doc_edited.pdf');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: SP + '/te3.png' });
+  console.log(logs.join('\n') || 'no errors');
+  await browser.close();
+})();

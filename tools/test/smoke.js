@@ -1,0 +1,22 @@
+const { chromium } = require('playwright');
+const SP = '/tmp/claude-0/-home-claude/32480fbf-1b83-5742-a8b9-21f5255c1a57/scratchpad/t';
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const logs = [];
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) logs.push('HTTP ' + r.status() + ' ' + r.url()); });
+  page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message));
+  await page.goto('http://localhost:8765/index.html');
+  await page.waitForFunction(() => window.__ready, null, { timeout: 10000 });
+  await page.screenshot({ path: SP + '/01-home.png' });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#hm-open')]);
+  await fc.setFiles(SP + '/sample.pdf');
+  await page.waitForSelector('.page .canvasWrapper canvas', { timeout: 15000 });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: SP + '/02-reader.png' });
+  console.log(await page.evaluate(() => ({ pill: document.getElementById('rd-pill').textContent, screen: document.querySelector('.screen:not([hidden])').id })));
+  console.log(logs.join('\n') || 'no console errors');
+  await browser.close();
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });

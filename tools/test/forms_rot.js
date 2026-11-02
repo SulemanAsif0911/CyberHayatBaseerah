@@ -1,0 +1,45 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const { execSync } = require('child_process');
+const SP = '/tmp/claude-0/-home-claude/32480fbf-1b83-5742-a8b9-21f5255c1a57/scratchpad/t';
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const logs = []; page.on('pageerror', (e) => logs.push('PAGEERROR ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
+  await page.goto('http://localhost:8765/index.html'); await page.waitForFunction(() => window.__ready);
+  // ---- forms
+  let [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#hm-open')]);
+  await fc.setFiles(SP + '/form.pdf');
+  await page.waitForSelector('.formLayer input', { timeout: 15000 });
+  const inputs = await page.locator('.formLayer input').count();
+  await page.locator('.formLayer input[type=text]').first().fill('Suleman Asif');
+  await page.locator('.formLayer input[type=checkbox]').first().check();
+  await page.waitForTimeout(300);
+  console.log('form inputs:', inputs, 'dirty dot:', await page.evaluate(() => !document.getElementById('rd-dirty').hidden));
+  await page.click('#rd-more');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.menu button:has-text("Save changes")')]);
+  await dl.saveAs(SP + '/form-saved.pdf'); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__backHandler()); await page.waitForTimeout(400);
+  // ---- rotated pages
+  [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#hm-open')]);
+  await fc.setFiles(SP + '/rotated.pdf');
+  await page.waitForSelector('.page canvas'); await page.waitForTimeout(800);
+  await page.click('#rd-edit');
+  await page.evaluate(() => { document.querySelector('.page[data-page-number="2"]').scrollIntoView(); });
+  await page.waitForTimeout(800);
+  const b = await page.locator('.page[data-page-number="2"]').boundingBox();
+  const y0 = Math.max(b.y + 80, 120);
+  await page.click('.tool[data-tool=text]'); await page.mouse.click(b.x + 80, y0 + 40);
+  await page.waitForSelector('#te-text'); await page.fill('#te-text', 'ROTATED TEXT ok'); await page.click('.sheet .foot .btn.primary');
+  await page.click('.tool[data-tool=shape]'); await page.click('.tool[data-tool=shape]'); await page.click('.menu button:has-text("Arrow")');
+  await page.mouse.move(b.x + 60, y0 + 150); await page.mouse.down(); await page.mouse.move(b.x + 200, y0 + 190, { steps: 4 }); await page.mouse.up();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: SP + '/16-rot-before.png' });
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#ed-save')]);
+  await dl2.saveAs(SP + '/rot-saved.pdf'); await page.waitForTimeout(1500);
+  await page.screenshot({ path: SP + '/17-rot-after.png' });
+  console.log(logs.join('\n') || 'no errors');
+  await browser.close();
+})().catch((e) => { console.error('FATAL', e); process.exit(1); });
