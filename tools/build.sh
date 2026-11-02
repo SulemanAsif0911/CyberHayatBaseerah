@@ -12,7 +12,7 @@ aapt package -f -M "$ROOT/android/AndroidManifest.xml" -S "$ROOT/android/res" -A
   --version-code 1 --version-name 1.0.0 -F "$B/stage/base.apk" --auto-add-overlay
 # 2. java -> dex
 javac -nowarn -source 8 -target 8 -bootclasspath "$AJ" -d "$B/classes" "$ROOT"/android/src/com/folio/pdfstudio/*.java 2>&1 | grep -v "^Note:\|warning:" || true
-/usr/lib/android-sdk/build-tools/debian/dx --dex --min-sdk-version=24 --output="$B/stage/classes.dex" "$B/classes"
+"$(command -v dx || echo /usr/lib/android-sdk/build-tools/debian/dx)" --dex --min-sdk-version=24 --output="$B/stage/classes.dex" "$B/classes"
 # 3. assemble
 cd "$B/stage"; cp base.apk unsigned.apk; zip -q -j unsigned.apk classes.dex
 # 4. align + sign
