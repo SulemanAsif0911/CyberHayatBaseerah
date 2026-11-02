@@ -3,6 +3,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/dist/CyberHayatBasirah.apk}"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT";; esac
 B="$ROOT/build"; AJ=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf "$B"; mkdir -p "$B"/{gen,classes,stage} "$(dirname "$OUT")"
 # 1. resources + manifest (+ web assets under assets/www)
